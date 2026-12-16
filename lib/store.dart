@@ -5,6 +5,8 @@
 //   2. Listening for flag changes          -> observeFlags()
 //   3. Reading flag values                 -> showAnnouncement(), showEarlyAccess(), showProducts()
 //   4. Switching to a different context    -> switchShopper()
+//   5. Finding out why a flag has its value -> showFlags(), describeReason()
+//   6. Sending a custom event              -> addToCart()
 
 import 'dart:async';
 import 'dart:convert';
@@ -100,6 +102,14 @@ class Store extends ChangeNotifier {
 
   String context = ''; // the current context, as JSON
   List<String> changeLog = []; // newest first
+  List<String> eventLog = []; // newest first
+
+  // The rows of the flag table: flag key, value, reason.
+  List<(String, String, String)> flags = [
+    ('announcementOffer', 'free-shipping', ''),
+    ('earlyAccessDrop', 'false', ''),
+    ('memberPricing', 'false', ''),
+  ];
 
   // True while the "Shop as" menu is locked.
   bool get switching => _switching;
@@ -122,6 +132,7 @@ class Store extends ChangeNotifier {
       if (event.keys.contains('announcementOffer')) showAnnouncement();
       if (event.keys.contains('earlyAccessDrop')) showEarlyAccess();
       if (event.keys.contains('memberPricing')) showProducts();
+      showFlags();
       logChanges(event.keys);
     });
   }
@@ -158,6 +169,7 @@ class Store extends ChangeNotifier {
     showEarlyAccess();
     showProducts();
     showContext();
+    showFlags();
   }
 
   // --- Flag: announcementOffer (string) ------------------------------------
@@ -195,6 +207,22 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
+  // --- Custom event: add-to-cart ------------------------------------------
+
+  // Sends a custom event to LaunchDarkly. Metrics count these events, so
+  // you can measure what a flag change does to your shoppers.
+  void addToCart(String product) {
+    final ldClient = _ldClient;
+    if (ldClient == null) return;
+
+    // "add-to-cart" is the event key. A metric in LaunchDarkly listens for
+    // this key. The data is optional and can be any JSON.
+    ldClient.track('add-to-cart', data: LDValue.buildObject().addString('product', product).build());
+
+    eventLog.insert(0, '${timeNow()}  add-to-cart: $product');
+    notifyListeners();
+  }
+
   // --- "What LaunchDarkly sees" panel --------------------------------------
 
   void showContext() {
@@ -210,14 +238,31 @@ class Store extends ChangeNotifier {
     notifyListeners();
   }
 
+  void showFlags() {
+    final ldClient = _ldClient;
+    if (ldClient == null) return;
+
+    // boolVariation() gives only the value. boolVariationDetail() also
+    // gives the reason for the value, such as which rule matched.
+    final announcementOffer = ldClient.stringVariationDetail('announcementOffer', 'free-shipping');
+    final earlyAccessDrop = ldClient.boolVariationDetail('earlyAccessDrop', false);
+    final memberPricing = ldClient.boolVariationDetail('memberPricing', false);
+
+    flags = [
+      ('announcementOffer', announcementOffer.value, describeReason(announcementOffer.reason)),
+      ('earlyAccessDrop', '${earlyAccessDrop.value}', describeReason(earlyAccessDrop.reason)),
+      ('memberPricing', '${memberPricing.value}', describeReason(memberPricing.reason)),
+    ];
+    notifyListeners();
+  }
+
   // The event does not say what a flag's value was before, so we remember
   // the last value of each flag ourselves.
   void logChanges(List<String> flagKeys) {
     final ldClient = _ldClient;
     if (ldClient == null) return;
     final values = ldClient.allFlags();
-    final now = DateTime.now();
-    final time = [now.hour, now.minute, now.second].map((part) => part.toString().padLeft(2, '0')).join(':');
+    final time = timeNow();
 
     for (final key in [...flagKeys]..sort()) {
       final value = values[key] ?? LDValue.ofNull();
@@ -231,6 +276,25 @@ class Store extends ChangeNotifier {
     }
     notifyListeners();
   }
+}
+
+// A reason has a kind, and a ruleIndex or an errorKind when they apply.
+// The kinds you will see most are:
+//   OFF          the flag is off
+//   FALLTHROUGH  the flag is on, and no rule matched: the default rule
+//   RULE_MATCH   a targeting rule matched
+//   ERROR        the flag could not be evaluated, so you got the fallback
+String describeReason(LDEvaluationReason? reason) {
+  if (reason == null) return '';
+  if (reason.kind == LDKind.ruleMatch) return 'RULE_MATCH (rule ${reason.ruleIndex! + 1})';
+  if (reason.kind == LDKind.error) return 'ERROR (${reason.errorKind})';
+  return '${reason.kind}';
+}
+
+// The time for a log line, such as 14:05:09.
+String timeNow() {
+  final now = DateTime.now();
+  return [now.hour, now.minute, now.second].map((part) => part.toString().padLeft(2, '0')).join(':');
 }
 
 // Flag values arrive as LDValue, which can hold any JSON type.
