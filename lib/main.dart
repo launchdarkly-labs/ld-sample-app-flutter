@@ -48,7 +48,14 @@ Future<void> startLaunchDarkly() async {
   // AutoEnvAttributes can add details about the app and the device to
   // every context. It is off here so that LaunchDarkly sees exactly the
   // context built in buildContext().
-  final config = LDConfig(mobileKey, AutoEnvAttributes.disabled);
+  //
+  // evaluationReasons asks LaunchDarkly to also send the reason for each
+  // flag value. The SDK leaves reasons out unless you ask.
+  final config = LDConfig(
+    mobileKey,
+    AutoEnvAttributes.disabled,
+    dataSourceConfig: DataSourceConfig(evaluationReasons: true),
+  );
 
   // Create one client for the life of the app. The first shopper (Guest)
   // is the context it starts with.

@@ -3,6 +3,8 @@
 // These widgets only show the values in the Store. There are no LaunchDarkly
 // calls in this file. The screen is drawn again each time the Store calls
 // notifyListeners(), so it updates as soon as a flag changes.
+//
+// Each "Add to cart" button calls addToCart() in store.dart.
 
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -65,7 +67,10 @@ class StoreScreen extends StatelessWidget {
                       children: [
                         const Eyebrow('Early access'),
                         const Heading('The new drop, before everyone else.'),
-                        ProductGrid(products: store.products.where((product) => product.earlyAccess).toList()),
+                        ProductGrid(
+                          products: store.products.where((product) => product.earlyAccess).toList(),
+                          addToCart: store.addToCart,
+                        ),
                       ],
                     ),
 
@@ -75,7 +80,7 @@ class StoreScreen extends StatelessWidget {
                     background: Colors.white,
                     children: [
                       const Heading('Best sellers'),
-                      ProductGrid(products: store.products),
+                      ProductGrid(products: store.products, addToCart: store.addToCart),
                     ],
                   ),
 
@@ -244,9 +249,10 @@ class Hero extends StatelessWidget {
 
 // As many columns as fit, each at least 140 wide.
 class ProductGrid extends StatelessWidget {
-  const ProductGrid({super.key, required this.products});
+  const ProductGrid({super.key, required this.products, required this.addToCart});
 
   final List<Product> products;
+  final void Function(String product) addToCart;
 
   @override
   Widget build(BuildContext context) {
@@ -262,7 +268,7 @@ class ProductGrid extends StatelessWidget {
             for (final product in products)
               SizedBox(
                 width: cardWidth,
-                child: ProductCard(product: product),
+                child: ProductCard(product: product, addToCart: addToCart),
               ),
           ],
         );
@@ -272,51 +278,69 @@ class ProductGrid extends StatelessWidget {
 }
 
 class ProductCard extends StatelessWidget {
-  const ProductCard({super.key, required this.product});
+  const ProductCard({super.key, required this.product, required this.addToCart});
 
   final Product product;
+  final void Function(String product) addToCart;
 
   @override
   Widget build(BuildContext context) {
     const price = TextStyle(fontSize: 15);
 
-    // Screen readers read the card as one item.
-    return MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 4,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: AspectRatio(
-              aspectRatio: 400 / 568,
-              child: Image.asset('assets/img/${product.image}', fit: BoxFit.cover, excludeFromSemantics: true),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(product.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-          if (product.memberPrice != null) ...[
-            Text.rich(
-              TextSpan(
-                style: price,
-                children: [
-                  TextSpan(
-                    text: '\$${product.price}',
-                    style: const TextStyle(color: grayText, decoration: TextDecoration.lineThrough),
-                  ),
-                  TextSpan(text: ' \$${product.memberPrice} USD'),
-                ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Screen readers read the picture, name and price as one item.
+        MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AspectRatio(
+                  aspectRatio: 400 / 568,
+                  child: Image.asset('assets/img/${product.image}', fit: BoxFit.cover, excludeFromSemantics: true),
+                ),
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 8),
-              decoration: BoxDecoration(color: brandBlue, borderRadius: BorderRadius.circular(20)),
-              child: const Text('Member price', style: TextStyle(fontSize: 11, color: Colors.white)),
-            ),
-          ] else
-            Text('\$${product.price} USD', style: price),
-        ],
-      ),
+              const SizedBox(height: 4),
+              Text(product.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              if (product.memberPrice != null) ...[
+                Text.rich(
+                  TextSpan(
+                    style: price,
+                    children: [
+                      TextSpan(
+                        text: '\$${product.price}',
+                        style: const TextStyle(color: grayText, decoration: TextDecoration.lineThrough),
+                      ),
+                      TextSpan(text: ' \$${product.memberPrice} USD'),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 8),
+                  decoration: BoxDecoration(color: brandBlue, borderRadius: BorderRadius.circular(20)),
+                  child: const Text('Member price', style: TextStyle(fontSize: 11, color: Colors.white)),
+                ),
+              ] else
+                Text('\$${product.price} USD', style: price),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        OutlinedButton(
+          // addToCart() is in store.dart.
+          onPressed: () => addToCart(product.name),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: ink,
+            side: const BorderSide(color: ink),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: const Text('Add to cart', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        ),
+      ],
     );
   }
 }
@@ -343,10 +367,8 @@ class UnderTheHood extends StatelessWidget {
 
         const SubHeading('Flags'),
         const SizedBox(height: 12),
-        const FlagRow('Flag key', 'Value', 'Evaluated in', bold: true),
-        FlagRow('announcementOffer', store.announcementOffer, 'App (Dart)'),
-        FlagRow('earlyAccessDrop', '${store.earlyAccessDrop}', 'App (Dart)'),
-        FlagRow('memberPricing', '${store.memberPricing}', 'App (Dart)'),
+        const FlagRow('Flag key', 'Value', 'Reason', bold: true),
+        for (final (flagKey, value, reason) in store.flags) FlagRow(flagKey, value, reason),
         const SizedBox(height: 32),
 
         const SubHeading('Change listener log'),
@@ -360,17 +382,30 @@ class UnderTheHood extends StatelessWidget {
           'Change a flag in LaunchDarkly, or switch shoppers, and the changes show up here.',
           style: mono.copyWith(color: mutedText),
         ),
+        const SizedBox(height: 32),
+
+        const SubHeading('Custom event log'),
+        const SizedBox(height: 12),
+        for (final line in store.eventLog)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(line, style: mono),
+          ),
+        Text(
+          'Add something to your cart, and the event sent to LaunchDarkly shows up here.',
+          style: mono.copyWith(color: mutedText),
+        ),
       ],
     );
   }
 }
 
 class FlagRow extends StatelessWidget {
-  const FlagRow(this.flagKey, this.value, this.evaluatedIn, {super.key, this.bold = false});
+  const FlagRow(this.flagKey, this.value, this.reason, {super.key, this.bold = false});
 
   final String flagKey;
   final String value;
-  final String evaluatedIn;
+  final String reason;
   final bool bold;
 
   @override
@@ -382,21 +417,14 @@ class FlagRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
           children: [
-            // Each column is as wide as its longest text needs.
-            Expanded(
-              flex: 17,
-              child: Text(flagKey, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-            ),
-            Expanded(
-              flex: 20,
-              child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-            ),
-            Expanded(
-              flex: 12,
-              child: Text(evaluatedIn, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-            ),
+            // Each column is as wide as its usual text needs. A longer text
+            // goes on to a second line.
+            Expanded(flex: 17, child: Text(flagKey, style: style)),
+            Expanded(flex: 14, child: Text(value, style: style)),
+            Expanded(flex: 19, child: Text(reason, style: style)),
           ],
         ),
       ),
