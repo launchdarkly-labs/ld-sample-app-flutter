@@ -34,7 +34,7 @@ dependencies:
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
-  launchdarkly_flutter_client_sdk: 4.24.1
+  launchdarkly_flutter_client_sdk: 4.24.2
   flutter_svg: 2.6.0
 
 dev_dependencies:

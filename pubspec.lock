@@ -249,18 +249,18 @@ packages:
     dependency: transitive
     description:
       name: launchdarkly_common_client
-      sha256: d5c3cddef81f42f5a5481f416acc253056fa39ed9c284e164c06135e91e1d019
+      sha256: daa29c0fe062afa59683d509a52851f3438c41c74b6c58dad009648020cabdd4
       url: "https://pub.dev"
     source: hosted
-    version: "1.18.1"
+    version: "1.19.0"
   launchdarkly_dart_common:
     dependency: transitive
     description:
       name: launchdarkly_dart_common
-      sha256: "67724bad0549761c73388f9def23c6201dd38811bcfec89b42eb99ac27b6c38c"
+      sha256: b8888ec63fd53d3a29653afb6f069375e3256494f7a97a9e74b1d5114c1c28c2
       url: "https://pub.dev"
     source: hosted
-    version: "1.8.3"
+    version: "1.8.4"
   launchdarkly_event_source_client:
     dependency: transitive
     description:
@@ -273,10 +273,10 @@ packages:
     dependency: "direct main"
     description:
       name: launchdarkly_flutter_client_sdk
-      sha256: "2e1188621105d2d0c90480586217ec04b21bbe7080f1c9793dd7be1a8d6e82f1"
+      sha256: "831070582ad87e4ad72cd495821f53a0efac97d71244e62e69b2a19226be7bb2"
       url: "https://pub.dev"
     source: hosted
-    version: "4.24.1"
+    version: "4.24.2"
   leak_tracker:
     dependency: transitive
     description:
